@@ -32,15 +32,35 @@ public abstract class Module {
     /** Pokaz powiadomienie po przelaczeniu. */
     public boolean notify = true;
 
+    /** Klawisz przelaczajacy modul (ustawiany w menu). */
+    public final Setting.Key bind = new Setting.Key("bind", 0);
+    private boolean bindWas;
+
     protected Module(String id, Category category) {
         this.id = id;
         this.category = category;
+        bind.owner = id;
+        bind.visible = () -> !alwaysOn();
+    }
+
+    /** Sprawdza klawisz modulu (tylko gdy zaden ekran nie jest otwarty). */
+    public final void pollBind() {
+        if (bind.value <= 0 || mc.screen != null || alwaysOn()) { bindWas = false; return; }
+        boolean d = pl.win.client.compat.Compat.keyDown(bind.value);
+        if (d && !bindWas) toggle();
+        bindWas = d;
     }
 
     protected <T extends Setting> T add(T s) {
         s.owner = id;
         settings.add(s);
         return s;
+    }
+
+    /** Klawisz zawsze na koncu listy ustawien. */
+    public final void finishSettings() {
+        settings.remove(bind);
+        settings.add(bind);
     }
 
     public String name() {

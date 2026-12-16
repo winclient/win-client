@@ -21,6 +21,7 @@ public final class ModuleManager {
     private ModuleManager() {}
 
     private static <T extends Module> T reg(T m) {
+        m.finishSettings();
         ALL.add(m);
         return m;
     }
@@ -71,6 +72,7 @@ public final class ModuleManager {
     public static void tick() {
         for (Module m : ALL) {
             try {
+                m.pollBind();
                 m.onAlwaysTick();
                 if (m.enabled) m.onTick();
             } catch (Throwable t) {

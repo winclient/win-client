@@ -143,4 +143,38 @@ public abstract class Setting {
             if (o.has(id)) value = o.get(id).getAsString();
         }
     }
+
+    /** Klawisz (kod GLFW, 0 = brak) - przypisanie do przelaczenia modulu. */
+    public static class Key extends Setting {
+        public int value;
+
+        public Key(String id, int def) {
+            super(id);
+            this.value = def;
+        }
+
+        public void save(JsonObject o) { o.addProperty(id, value); }
+
+        public void load(JsonObject o) {
+            if (o.has(id)) value = o.get(id).getAsInt();
+        }
+
+        public String keyName() {
+            if (value <= 0) return I18n.tr("ui.unbound");
+            String n = org.lwjgl.glfw.GLFW.glfwGetKeyName(value, 0);
+            if (n != null && !n.isEmpty()) return n.toUpperCase();
+            return switch (value) {
+                case org.lwjgl.glfw.GLFW.GLFW_KEY_SPACE -> "SPACE";
+                case org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT -> "L-SHIFT";
+                case org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT -> "R-SHIFT";
+                case org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL -> "L-CTRL";
+                case org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL -> "R-CTRL";
+                case org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT -> "L-ALT";
+                case org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT -> "R-ALT";
+                case org.lwjgl.glfw.GLFW.GLFW_KEY_TAB -> "TAB";
+                default -> value >= org.lwjgl.glfw.GLFW.GLFW_KEY_F1 && value <= org.lwjgl.glfw.GLFW.GLFW_KEY_F12
+                        ? "F" + (value - org.lwjgl.glfw.GLFW.GLFW_KEY_F1 + 1) : "KEY " + value;
+            };
+        }
+    }
 }

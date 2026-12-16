@@ -36,6 +36,7 @@ public class ClickGui extends InputScreen {
     private Category cat = Category.AMBIENCE;
     private Module sel;
     private String search = "";
+    private Setting.Key listenKey;
     private Object focus;               // "search" albo Setting.Text
     private double scrollL, scrollR, maxL, maxR;
     private Setting.Num dragNum;
@@ -460,6 +461,16 @@ public class ClickGui extends InputScreen {
             hit(hx - 3, hy - 3, hw + 6, 12, "hue", c, hw);
             return y + 34;
         }
+        if (s instanceof Setting.Key kb) {
+            Draw.text(g, Draw.ellipsize(kb.label(), 80), x, y + 5, Theme.TEXT, false);
+            int fw = 90, fx = x + w - fw;
+            boolean f = kb == listenKey;
+            Draw.rrect(g, fx, y, fw, 16, 8, Draw.argb(f ? 70 : 30, 255, 255, 255));
+            if (f) Draw.rrectOutline(g, fx, y, fw, 16, 8, 1, Draw.withAlpha(Theme.accent(), 220));
+            Draw.textCentered(g, f ? I18n.tr("ui.press_key") : kb.keyName(), fx + fw / 2, y + 4, f ? Theme.accent2() : Theme.TEXT, false);
+            hit(fx, y, fw, 16, "key", kb, 0);
+            return y + 22;
+        }
         if (s instanceof Setting.Text tx) {
             Draw.text(g, Draw.ellipsize(tx.label(), 80), x, y + 5, Theme.TEXT, false);
             int fw = w - 86, fx = x + w - fw;
@@ -563,7 +574,8 @@ public class ClickGui extends InputScreen {
                     setHue(dragHue, mx, dragX, dragW);
                     return true;
                 }
-                case "text" -> { focus = h.a; ClientModule.click(1.4f); return true; }
+                case "text" -> { focus = h.a; listenKey = null; ClientModule.click(1.4f); return true; }
+                case "key" -> { listenKey = (Setting.Key) h.a; focus = null; ClientModule.click(1.4f); return true; }
                 case "action" -> {
                     ((Module.Action) h.a).run().run();
                     ClientModule.click(1.3f);
@@ -621,6 +633,15 @@ public class ClickGui extends InputScreen {
 
     @Override
     protected boolean onKey(int key, int scancode, int modifiers) {
+        if (listenKey != null) {
+            if (key == GLFW.GLFW_KEY_ESCAPE) listenKey.value = 0;
+            else if (key == GLFW.GLFW_KEY_BACKSPACE || key == GLFW.GLFW_KEY_DELETE) listenKey.value = 0;
+            else listenKey.value = key;
+            listenKey = null;
+            Config.markDirty();
+            ClientModule.click(1.6f);
+            return true;
+        }
         boolean ctrl = (modifiers & GLFW.GLFW_MOD_CONTROL) != 0;
         if (ctrl && key == GLFW.GLFW_KEY_F) {
             focus = "search";
@@ -645,7 +666,7 @@ public class ClickGui extends InputScreen {
         }
         if (ctrl && key == GLFW.GLFW_KEY_V) {
             String clip = mc.keyboardHandler.getClipboard();
-            if (clip != null) setFocusText(cur + clip.replace("\n", "").replace("\r", ""));
+            if (clip != null) setFocusText(cur + clip.trim().replaceAll("\\s*\\r?\\n+\\s*", " / "));
             return true;
         }
         return true;

@@ -9,6 +9,8 @@ import pl.win.client.core.Category;
 import pl.win.client.core.I18n;
 import pl.win.client.core.Module;
 import pl.win.client.core.Setting;
+import pl.win.client.music.Analyzer;
+import pl.win.client.music.AutoLyrics;
 import pl.win.client.music.Lrc;
 import pl.win.client.music.Player;
 import pl.win.client.render.Draw;
@@ -37,6 +39,8 @@ import java.util.stream.Stream;
 public class MusicModule extends Module {
     public final Setting.Text track = add(new Setting.Text("track", "", "nazwa pliku albo https://.../piosenka.mp3"));
     public final Setting.Text lyricsUrl = add(new Setting.Text("lyrics_url", "", "https://.../tekst.lrc (opcjonalnie)"));
+    public final Setting.Text lyricsText = add(new Setting.Text("lyrics_text", "", "zwykly tekst, linie oddziel znakiem /"));
+    public final Setting.Num bpm = add(new Setting.Num("bpm", 0, 0, 220, 1));
     public final Setting.Num volume = add(new Setting.Num("volume", 0.6, 0.0, 1.0, 0.05));
     public final Setting.Bool autoNext = add(new Setting.Bool("auto_next", true));
     public final Setting.Bool lyricsOnly = add(new Setting.Bool("lyrics_only", false));
@@ -148,6 +152,9 @@ public class MusicModule extends Module {
         if (!playlist.isEmpty()) {
             index = Math.max(0, index);
             start(playlist.get(index));
+        } else if (!AutoLyrics.split(lyricsText.value).isEmpty()) {
+            current = null;
+            start(dir().resolve("tekst.txt"));
         } else {
             status = I18n.tr("music.empty", dir().toString());
         }
@@ -225,6 +232,19 @@ public class MusicModule extends Module {
         boolean isMp3 = file.getFileName().toString().toLowerCase().endsWith(".mp3");
         clockMode = lyricsOnly.value || !isMp3;
         duration = lrc.isEmpty() ? 0 : lrc.lines.get(lrc.lines.size() - 1).time() + 6f;
+        List<String> plain = new ArrayList<>();
+        if (lrc.isEmpty()) {
+            Path txt = dir().resolve(base + ".txt");
+            try {
+                if (Files.exists(txt)) plain = AutoLyrics.split(Files.readString(txt, StandardCharsets.UTF_8));
+            } catch (Exception ignored) {}
+            if (plain.isEmpty()) plain = AutoLyrics.split(lyricsText.value);
+        }
+        if (!plain.isEmpty() && clockMode) {
+            lrc = AutoLyrics.layout(plain, null, bpm.f());
+            duration = lrc.lines.get(lrc.lines.size() - 1).time();
+        }
+        if (isMp3 && !clockMode) analyzeAsync(file, plain);
         if (clockMode) {
             clockStart = Anim.time();
         } else {
@@ -232,6 +252,28 @@ public class MusicModule extends Module {
             player.play(file, 0);
         }
         status = I18n.tr("music.playing", artist.isEmpty() ? title : artist + " - " + title);
+    }
+
+    private void analyzeAsync(Path file, List<String> plain) {
+        if (!plain.isEmpty()) status = I18n.tr("music.analyzing");
+        Thread th = new Thread(() -> {
+            try {
+                Analyzer.Result r = Analyzer.analyze(file);
+                mc.execute(() -> {
+                    if (current != file) return;
+                    if (r.duration > 0) duration = r.duration;
+                    if (!plain.isEmpty()) {
+                        lrc = AutoLyrics.layout(plain, r, bpm.f());
+                        lastLine = -2;
+                        status = I18n.tr("music.synced", Math.round(r.bpm()));
+                    }
+                });
+            } catch (Exception e) {
+                mc.execute(() -> status = I18n.tr("music.error", String.valueOf(e.getMessage())));
+            }
+        }, "WIN-Analyze");
+        th.setDaemon(true);
+        th.start();
     }
 
     private float position() {
