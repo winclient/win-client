@@ -1,6 +1,7 @@
 package pl.win.client.module;
 
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.tags.ItemTags;
@@ -20,6 +21,9 @@ import pl.win.client.render.Draw;
 import pl.win.client.render.Shapes;
 import pl.win.client.render.Theme;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Random;
@@ -31,6 +35,11 @@ public class KnivesModule extends Module {
     final Setting.Num size = add(new Setting.Num("size", 1.6, 0.8, 3.0, 0.1));
     final Setting.Bool onlySwords = add(new Setting.Bool("only_swords", true));
     final Setting.Bool idle = add(new Setting.Bool("idle_anim", true));
+    final Setting.Bool model3d = add(new Setting.Bool("model3d", true));
+    final Setting.Bool hudOverlay = add(new Setting.Bool("hud_overlay", false));
+    private final Set<ItemStack> tracked = Collections.newSetFromMap(new IdentityHashMap<>());
+    private static final String[] STYLE_IDS = {"karambit", "butterfly"};
+    private static final String[] MAT_IDS = {"glass", "steel", "outline"};
     private final Anim.Timeline swing = new Anim.Timeline(0.55f);
     private final Anim.Timeline inspect = new Anim.Timeline(1.8f);
     private boolean wasSwinging, wasKey;
@@ -45,6 +54,57 @@ public class KnivesModule extends Module {
     }
 
     @Override
+    public void onDisable() {
+        restoreAll();
+    }
+
+    private void restoreAll() {
+        for (ItemStack st : tracked) {
+            Compat.resetModel(st);
+            Compat.clearTint(st);
+        }
+        tracked.clear();
+    }
+
+    private int frame() {
+        if (inspect.running()) return ((int) (inspect.progress() * 32)) % 16;
+        if (swing.running()) return ((int) (swing.progress() * 16)) % 16;
+        return 0;
+    }
+
+    private void apply3d() {
+        if (!model3d.value || mc.player == null || mc.screen instanceof AbstractContainerScreen<?>) {
+            restoreAll();
+            return;
+        }
+        String name = "knife_" + STYLE_IDS[style.index] + "_" + MAT_IDS[material.index] + "_f" + String.format("%02d", frame());
+        ItemStack main = mc.player.getMainHandItem();
+        java.util.List<ItemStack> all = new ArrayList<>();
+        for (int i = 0; i < 9; i++) all.add(mc.player.getInventory().getItem(i));
+        all.add(mc.player.getOffhandItem());
+        Set<ItemStack> want = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (ItemStack st : all) {
+            if (st.isEmpty()) continue;
+            boolean w = onlySwords.value ? st.is(ItemTags.SWORDS) : st == main;
+            if (!w) continue;
+            if (!tracked.contains(st) && (Compat.hasTint(st) || !Compat.hasDefaultModel(st))) continue; // nie psujemy cudzych modeli
+            want.add(st);
+            Compat.setModel(st, name);
+            Compat.setTint(st, color.argb);
+            tracked.add(st);
+        }
+        java.util.Iterator<ItemStack> it = tracked.iterator();
+        while (it.hasNext()) {
+            ItemStack st = it.next();
+            if (!want.contains(st)) {
+                Compat.resetModel(st);
+                Compat.clearTint(st);
+                it.remove();
+            }
+        }
+    }
+
+    @Override
     public void onTick() {
         if (mc.player == null) return;
         boolean s = mc.player.swinging;
@@ -55,6 +115,7 @@ public class KnivesModule extends Module {
             if (k && !wasKey) inspect.start();
             wasKey = k;
         }
+        apply3d();
     }
 
     private boolean holding() {
@@ -102,7 +163,7 @@ public class KnivesModule extends Module {
 
     @Override
     public void onHud(GuiGraphics g, float partial) {
-        if (!holding()) return;
+        if (!hudOverlay.value || !holding()) return;
         float t = Anim.time();
         float s = size.f();
         float cx = g.guiWidth() - 90 * s * 0.8f - 24;

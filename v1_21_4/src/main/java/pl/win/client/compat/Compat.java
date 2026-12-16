@@ -12,7 +12,12 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomModelData;
 import org.lwjgl.glfw.GLFW;
+import java.util.List;
 
 /**
  * Warstwa kompatybilnosci dla Minecraft 1.21.4 (nazwy Mojang: ResourceLocation, HudLayerRegistrationCallback).
@@ -78,5 +83,38 @@ public final class Compat {
 
     public static void pop(GuiGraphics g) {
         g.pose().popPose();
+    }
+
+    // ---- wlasne modele 3D (item_model) ----
+    public static void setModel(ItemStack s, String name) {
+        s.set(DataComponents.ITEM_MODEL, ResourceLocation.fromNamespaceAndPath("win_client", name));
+    }
+
+    public static void resetModel(ItemStack s) {
+        s.set(DataComponents.ITEM_MODEL, s.getItem().components().get(DataComponents.ITEM_MODEL));
+    }
+
+    public static void setTint(ItemStack s, int rgb) {
+        s.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(List.of(), List.of(), List.of(), List.of(rgb & 0xFFFFFF)));
+    }
+
+    public static void clearTint(ItemStack s) {
+        s.remove(DataComponents.CUSTOM_MODEL_DATA);
+    }
+
+    public static boolean hasTint(ItemStack s) {
+        return s.get(DataComponents.CUSTOM_MODEL_DATA) != null;
+    }
+
+    public static boolean hasDefaultModel(ItemStack s) {
+        Object d = s.getItem().components().get(DataComponents.ITEM_MODEL);
+        return d != null && d.equals(s.get(DataComponents.ITEM_MODEL));
+    }
+
+    public static ItemStack modelStack(String name, int rgb, boolean tint) {
+        ItemStack s = new ItemStack(Items.PAPER);
+        setModel(s, name);
+        if (tint) setTint(s, rgb);
+        return s;
     }
 }
