@@ -58,7 +58,7 @@ public class StormModule extends Module {
                 for (int i = 0; i < segs; i++) {
                     float nx = cx + (r.nextFloat() - 0.5f) * (w * 0.12f);
                     float ny = y + (i + 1) * (h * 0.55f / segs);
-                    int core = Draw.argb(Math.min(1f, a + 0.2f), 255, 255, 255);
+                    int core = Draw.argb(Math.min(1f, a + 0.2f), 0xFFFFFF);
                     Draw.line(g, cx - 1, cy, nx - 1, ny, Draw.alpha(0xFF9FB8FF, a * 0.6f));
                     Draw.line(g, cx + 1, cy, nx + 1, ny, Draw.alpha(0xFF9FB8FF, a * 0.6f));
                     Draw.line(g, cx, cy, nx, ny, core);
