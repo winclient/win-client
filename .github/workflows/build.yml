@@ -2,6 +2,8 @@ name: Build WIN Client
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -24,3 +26,20 @@ jobs:
         with:
           name: WIN-Client-${{ matrix.version }}
           path: ${{ matrix.version }}/build/libs/*.jar
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: jars
+          merge-multiple: false
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir out
+          for d in jars/*; do cp $d/*.jar out/ ; done
+          rm -f out/*-sources.jar out/*-dev.jar
+          ls -la out
+          gh release create "build-${{ github.run_number }}" out/*.jar --repo "${{ github.repository }}" --title "WIN Client build ${{ github.run_number }}" --notes "Gotowe pliki .jar (1.21.4 i 1.21.11)." --target "${{ github.sha }}"
