@@ -51,6 +51,7 @@ public final class ModuleManager {
         reg(new ArmorModule());
         reg(new PotionsModule());
         music = reg(new MusicModule());
+        reg(new SpotifyModule());
         // CAMERA
         reg(new CinematicModule());
         reg(new ShadersModule());

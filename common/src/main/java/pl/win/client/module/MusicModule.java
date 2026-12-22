@@ -52,6 +52,8 @@ public class MusicModule extends Module {
     public final Setting.Bool nextLine = add(new Setting.Bool("show_next", true));
     public final Setting.Bool showPlayer = add(new Setting.Bool("show_player", true));
 
+    public boolean holdExternal;
+    private java.util.function.Supplier<Float> extPos;
     private final Player player = new Player();
     private Lrc lrc = new Lrc();
     private final List<Path> playlist = new ArrayList<>();
@@ -119,6 +121,7 @@ public class MusicModule extends Module {
 
     @Override
     public void onEnable() {
+        if (holdExternal) return;
         reload();
         playFromSetting();
     }
@@ -210,6 +213,8 @@ public class MusicModule extends Module {
     }
 
     private void start(Path file) {
+        extPos = null;
+        holdExternal = false;
         current = file;
         player.stop();
         String base = baseName(file);
@@ -276,7 +281,31 @@ public class MusicModule extends Module {
         th.start();
     }
 
+    /** Zrodlo zewnetrzne (Spotify): tekst + czas dostarcza inny modul, MusicModule tylko rysuje. */
+    public void external(String art, String ttl, Lrc l, float dur, java.util.function.Supplier<Float> pos) {
+        player.stop();
+        extPos = pos;
+        current = dir().resolve("spotify");
+        clockMode = true;
+        paused = false;
+        artist = art;
+        title = ttl;
+        lrc = l;
+        duration = dur > 0 ? dur : (l.isEmpty() ? 0 : l.lines.get(l.lines.size() - 1).time() + 6f);
+        lastLine = -2;
+    }
+
+    public void externalOff() {
+        if (extPos == null) return;
+        extPos = null;
+        holdExternal = false;
+        current = null;
+        lrc = new Lrc();
+        lastLine = -2;
+    }
+
     private float position() {
+        if (extPos != null) return extPos.get();
         if (clockMode) return paused ? clockPause - clockStart : Anim.time() - clockStart;
         return player.position();
     }
@@ -284,7 +313,7 @@ public class MusicModule extends Module {
     @Override
     public void onTick() {
         player.setVolume(volume.f());
-        if (mc.screen == null && current != null) {
+        if (mc.screen == null && current != null && extPos == null) {
             boolean m = Compat.keyDown(GLFW.GLFW_KEY_M);
             boolean n = Compat.keyDown(GLFW.GLFW_KEY_N);
             if (m && !wasM) togglePause();
@@ -292,7 +321,7 @@ public class MusicModule extends Module {
             wasM = m;
             wasN = n;
         }
-        boolean ended = clockMode ? (duration > 0 && position() > duration) : player.finished();
+        boolean ended = extPos != null ? false : clockMode ? (duration > 0 && position() > duration) : player.finished();
         if (current != null && ended && autoNext.value) step(1);
     }
 
