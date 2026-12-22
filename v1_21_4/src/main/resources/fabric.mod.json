@@ -4,14 +4,23 @@
   "version": "${version}",
   "name": "WIN Client",
   "description": "Visual client: HUD, lyrics player, aurora, Christmas mode, kill effects, pets, cosmetics, knives, glass UI, built-in AI.",
-  "authors": ["WIN"],
+  "authors": [
+    "WIN"
+  ],
   "license": "MIT",
   "environment": "client",
-  "entrypoints": { "client": ["pl.win.client.WinClient"] },
+  "entrypoints": {
+    "client": [
+      "pl.win.client.WinClient"
+    ]
+  },
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "1.21.4",
     "java": ">=21",
     "fabric-api": "*"
-  }
+  },
+  "mixins": [
+    "win_client.mixins.json"
+  ]
 }

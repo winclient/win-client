@@ -16,6 +16,7 @@ public final class ModuleManager {
     public static MusicModule music;
     public static AiModule ai;
     public static KnivesModule knives;
+    public static ViewmodelModule viewmodel;
     public static TitleModule title;
 
     private ModuleManager() {}
@@ -28,6 +29,7 @@ public final class ModuleManager {
 
     public static void init() {
         // AMBIENCE
+        reg(new SkyModule());
         reg(new AuroraModule());
         reg(new MoodModule());
         reg(new StormModule());
@@ -44,12 +46,15 @@ public final class ModuleManager {
         // HUD
         reg(new WatermarkModule());
         reg(new InfoModule());
+        reg(new DebugModule());
         reg(new KeystrokesModule());
         reg(new ArmorModule());
         reg(new PotionsModule());
         music = reg(new MusicModule());
         // CAMERA
         reg(new CinematicModule());
+        reg(new ShadersModule());
+        viewmodel = reg(new ViewmodelModule());
         reg(new ZoomModule());
         // CLIENT
         client = reg(new ClientModule());
