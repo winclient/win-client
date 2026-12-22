@@ -1,6 +1,5 @@
 package pl.win.client.module;
 
-import net.minecraft.client.Camera;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
@@ -92,10 +91,9 @@ public class SkyModule extends Module {
     public void onTick() {
         if (mc.level == null || mc.player == null) return;
         tickN++;
-        Camera cam = mc.gameRenderer.getMainCamera();
         float W = mc.getWindow().getGuiScaledWidth(), H = mc.getWindow().getGuiScaledHeight();
-        setupCamera(cam.getYRot(), cam.getXRot(), mc.options.fov().get(), W / H);
-        Vec3 eye = cam.getPosition();
+        setupCamera(mc.player.getViewYRot(1f), mc.player.getViewXRot(1f), mc.options.fov().get(), W / H);
+        Vec3 eye = mc.player.getEyePosition();
         float[] d = new float[3];
         int slice = tickN % 4;
         for (int gy = slice; gy < GH; gy += 4) {
@@ -136,8 +134,7 @@ public class SkyModule extends Module {
     public void onHud(GuiGraphics g, float partial) {
         if (mc.level == null || mc.player == null || mc.level.dimension() != Level.OVERWORLD) return;
         int W = g.guiWidth(), H = g.guiHeight();
-        Camera cam = mc.gameRenderer.getMainCamera();
-        setupCamera(cam.getYRot(), cam.getXRot(), mc.options.fov().get(), W / (float) H);
+        setupCamera(mc.player.getViewYRot(partial), mc.player.getViewXRot(partial), mc.options.fov().get(), W / (float) H);
         float ang = sunAngle();
         float sunY = (float) Math.sin(ang);
         float dayF = Anim.clamp01((sunY + 0.1f) / 0.5f);
