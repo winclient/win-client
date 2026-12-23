@@ -1,0 +1,24 @@
+name: Probe
+on:
+  push:
+    branches: [probe]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [v1_21_4, v1_21_11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Pobierz i zmapuj gre
+        working-directory: ${{ matrix.version }}
+        run: |
+          chmod +x gradlew
+          ./gradlew compileJava --no-daemon -q || ./gradlew compileJava --no-daemon
+      - name: Sygnatury
+        run: bash tools/probe.sh ${{ matrix.version }}
